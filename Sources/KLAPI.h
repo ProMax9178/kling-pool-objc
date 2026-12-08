@@ -13,6 +13,9 @@ typedef void (^KLLoginBlock)(NSDictionary<NSString *, NSString *> *cookies, BOOL
           password:(NSString *)password
         completion:(KLLoginBlock)done;
 
+- (void)fetchProfile:(KLAccount *)a
+         completion:(void (^)(NSDictionary * _Nullable profile, NSString * _Nullable err))done;
+
 - (void)fetchPoints:(KLAccount *)a
          completion:(void (^)(double points, NSString * _Nullable err))done;
 
