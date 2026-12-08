@@ -22,7 +22,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"生成";
-    KLInstallBackdrop(self.view);
+    self.view.backgroundColor = KLGroupedBG();
 
     UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -49,8 +49,8 @@
         [stack.widthAnchor constraintEqualToAnchor:scroll.widthAnchor constant:-32]
     ]];
 
-    self.pointChip = [[KLStatChip alloc] initWithIcon:@"⚡" label:@"可用点数" value:@"0.0" tint:KLOragne()];
-    self.accountChip = [[KLStatChip alloc] initWithIcon:@"👥" label:@"可用号" value:@"0" tint:KLAccent()];
+    self.pointChip = [[KLStatChip alloc] initWithIcon:@"" label:@"可用点数" value:@"0.0" tint:[UIColor labelColor]];
+    self.accountChip = [[KLStatChip alloc] initWithIcon:@"" label:@"可用号" value:@"0" tint:[UIColor labelColor]];
     UIStackView *chips = [[UIStackView alloc] initWithArrangedSubviews:@[self.pointChip, self.accountChip]];
     chips.axis = UILayoutConstraintAxisHorizontal;
     chips.spacing = 10;
@@ -108,7 +108,7 @@
     [stack addArrangedSubview:negCard];
 
     self.goButton = [[KLPrimaryButton alloc] init];
-    [self.goButton setTitle:@"✨ 开始生成" forState:UIControlStateNormal];
+    [self.goButton setTitle:@"开始生成" forState:UIControlStateNormal];
     [self.goButton addTarget:self action:@selector(goTapped) forControlEvents:UIControlEventTouchUpInside];
     [stack addArrangedSubview:self.goButton];
 
@@ -171,7 +171,7 @@
     if (s.busy) {
         [self.goButton setTitle:(s.progress ?: @"处理中…") forState:UIControlStateNormal];
     } else {
-        [self.goButton setTitle:@"✨ 开始生成" forState:UIControlStateNormal];
+        [self.goButton setTitle:@"开始生成" forState:UIControlStateNormal];
     }
     self.footer.text = [s usableCount] == 0
         ? @"没有可用账号，先去「账号」页添加并刷新额度"
