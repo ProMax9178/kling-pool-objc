@@ -2,6 +2,7 @@
 #import "KLStore.h"
 #import "KLKit.h"
 #import "KLAddAccountViewController.h"
+#import "KLWebLoginViewController.h"
 #import <objc/runtime.h>
 
 @interface KLAccountsViewController ()
@@ -18,7 +19,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"号池";
-    KLInstallBackdrop(self.view);
+    self.view.backgroundColor = KLGroupedBG();
 
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
@@ -67,8 +68,8 @@
 }
 
 - (void)buildStaticUI {
-    self.pointChip = [[KLStatChip alloc] initWithIcon:@"⚡" label:@"合计点数" value:@"0.0" tint:KLOragne()];
-    self.usableChip = [[KLStatChip alloc] initWithIcon:@"✓" label:@"可用账号" value:@"0/0" tint:KLGreen()];
+    self.pointChip = [[KLStatChip alloc] initWithIcon:@"" label:@"合计点数" value:@"0.0" tint:[UIColor labelColor]];
+    self.usableChip = [[KLStatChip alloc] initWithIcon:@"" label:@"可用账号" value:@"0/0" tint:[UIColor labelColor]];
     UIStackView *chips = [[UIStackView alloc] initWithArrangedSubviews:@[self.pointChip, self.usableChip]];
     chips.axis = UILayoutConstraintAxisHorizontal;
     chips.spacing = 10;
@@ -125,7 +126,7 @@
     }
 
     if (store.accounts.count == 0) {
-        [self.rowsStack addArrangedSubview:[[KLEmptyState alloc] initWithIcon:@"👤"
+        [self.rowsStack addArrangedSubview:[[KLEmptyState alloc] initWithIcon:@""
                                                                          text:@"还没有账号，点右上角添加"]];
         return;
     }
@@ -185,7 +186,7 @@
 
     NSMutableString *detail = [NSMutableString stringWithFormat:@"%@ 点", [acc pointsText]];
     if ([acc isCooling]) {
-        [detail appendFormat:@"    ❄ 冷却 %ld分", (long)[acc coolingMinutes]];
+        [detail appendFormat:@"    冷却 %ld 分", (long)[acc coolingMinutes]];
     }
     UILabel *detailLabel = [[UILabel alloc] init];
     detailLabel.text = detail;
@@ -267,8 +268,48 @@
 }
 
 - (void)addTapped {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"添加账号"
+                                                                  message:nil
+                                                           preferredStyle:UIAlertControllerStyleActionSheet];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"手机号登录（网页）"
+                                             style:UIAlertActionStyleDefault
+                                           handler:^(UIAlertAction *a) { [self webLogin]; }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"邮箱密码 / Cookie"
+                                             style:UIAlertActionStyleDefault
+                                           handler:^(UIAlertAction *a) { [self formLogin]; }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = self.view;
+    sheet.popoverPresentationController.sourceRect =
+        CGRectMake(self.view.bounds.size.width - 40, 40, 1, 1);
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)formLogin {
     KLAddAccountViewController *vc = [KLAddAccountViewController new];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+- (void)webLogin {
+    KLWebLoginViewController *vc = [KLWebLoginViewController new];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    __weak typeof(self) weakSelf = self;
+    vc.onFinish = ^(NSDictionary<NSString *, NSString *> *cookies, NSString *err) {
+        [weakSelf dismissViewControllerAnimated:YES completion:^{
+            if (cookies.count == 0) {
+                if (err.length && ![err isEqualToString:@"已取消"]) KLShowToast(err);
+                return;
+            }
+            KLAccount *seed = [KLAccount new];
+            seed.email = @"用户";
+            seed.note = @"网页登录";
+            seed.cookies = [NSMutableDictionary dictionaryWithDictionary:cookies];
+            KLShowToast(@"正在验证登录态…");
+            [[KLStore shared] addAccount:seed completion:^(BOOL ok, NSString *msg) {
+                KLShowToast(ok ? @"已添加" : msg);
+            }];
+        }];
+    };
     [self presentViewController:nav animated:YES completion:nil];
 }
 
