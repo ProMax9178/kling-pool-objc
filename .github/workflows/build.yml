@@ -24,14 +24,16 @@ jobs:
           ld64.lld --version
           node --version
 
-      - name: Fetch iOS SDK 16.5
+      - name: Fetch iOS 26.5 SDK
         run: |
           set -e
-          git clone --filter=blob:none --sparse --depth 1 https://github.com/theos/sdks.git sdk-repo
-          cd sdk-repo
-          git sparse-checkout set iPhoneOS16.5.sdk
-          SDK="$PWD/iPhoneOS16.5.sdk"
+          curl -fsSL -o sdk.tgz https://github.com/CacheW/TheosWin/releases/download/sdks-v1/iPhoneOS26.5-windows.sdk.tar.gz
+          mkdir -p sdk
+          tar xzf sdk.tgz -C sdk
+          SDK=$(find "$PWD/sdk" -maxdepth 2 -name "*.sdk" -type d | head -1)
           test -d "$SDK/System/Library/Frameworks/UIKit.framework"
+          test -f "$SDK/System/Library/Frameworks/UIKit.framework/Headers/UIGlassEffect.h"
+          echo "玻璃接口: 有"
           echo "SDK_PATH=$SDK" >> "$GITHUB_ENV"
           du -sh "$SDK"
 
@@ -54,6 +56,9 @@ jobs:
             unzip -q -o "$IPA" -d /tmp/chk
             python3 -c "import plistlib; d=plistlib.load(open('/tmp/chk/Payload/KlingPool.app/Info.plist','rb')); print('bundle id :', d.get('CFBundleIdentifier')); print('name      :', d.get('CFBundleDisplayName')); print('min ios   :', d.get('MinimumOSVersion')); print('family    :', d.get('UIDeviceFamily')); print('exe       :', d.get('CFBundleExecutable'))"
             file /tmp/chk/Payload/KlingPool.app/KlingPool
+            echo "== LC_BUILD_VERSION（决定是否启用 iOS 26 新设计） =="
+            llvm-objdump --macho --private-headers /tmp/chk/Payload/KlingPool.app/KlingPool \
+              | grep -A 5 "LC_BUILD_VERSION" || echo "没有该段"
             ls -lh /tmp/chk/Payload/KlingPool.app
           else
             echo "没有产出 IPA"
