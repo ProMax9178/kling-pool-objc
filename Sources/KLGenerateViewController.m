@@ -22,7 +22,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"生成";
-    self.view.backgroundColor = KLGroupedBG();
+    KLInstallBackdrop(self.view);
 
     UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
