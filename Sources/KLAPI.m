@@ -216,6 +216,20 @@ static NSString *const kLoginURL =
     }];
 }
 
+#pragma mark - 用户资料
+
+- (void)fetchProfile:(KLAccount *)a completion:(void (^)(NSDictionary * _Nullable, NSString * _Nullable))done {
+    NSString *url = [a.baseURL stringByAppendingString:@"api/user/profile_and_features"];
+    NSMutableURLRequest *req = [self requestFor:url method:@"GET" form:nil json:nil cookieHeader:a.cookieHeader];
+    [self execute:req completion:^(NSData *body, NSDictionary *cookies, NSString *err) {
+        if (err) { done(nil, err); return; }
+        NSDictionary *env = [self jsonOf:body];
+        id pr = KLDig(env, @[@"data", @"userProfile"]);
+        if ([pr isKindOfClass:[NSDictionary class]]) { done(pr, nil); return; }
+        done(nil, [self readableError:env ?: @{}]);
+    }];
+}
+
 #pragma mark - 额度
 
 - (void)fetchPoints:(KLAccount *)a completion:(void (^)(double, NSString * _Nullable))done {
