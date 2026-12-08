@@ -2,7 +2,7 @@
 
 UIColor *KLOragne(void) { return [UIColor colorWithRed:0.96 green:0.62 blue:0.20 alpha:1.0]; }
 UIColor *KLGreen(void)  { return [UIColor colorWithRed:0.20 green:0.72 blue:0.55 alpha:1.0]; }
-UIColor *KLAccent(void) { return [UIColor colorWithRed:0.20 green:0.48 blue:0.96 alpha:1.0]; }
+UIColor *KLAccent(void) { return [UIColor systemBlueColor]; }
 UIColor *KLGroupedBG(void) {
     if (@available(iOS 13.0, *)) return [UIColor systemGroupedBackgroundColor];
     return [UIColor colorWithWhite:0.95 alpha:1.0];
@@ -165,6 +165,7 @@ void KLShowToast(NSString *msg) {
         KLInstallMaterial(self, 16);
 
         UIView *circle = [[UIView alloc] init];
+        circle.hidden = (icon.length == 0);
         circle.backgroundColor = [tint colorWithAlphaComponent:0.14];
         circle.layer.cornerRadius = 17;
         circle.translatesAutoresizingMaskIntoConstraints = NO;
