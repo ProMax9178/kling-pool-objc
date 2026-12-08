@@ -44,6 +44,8 @@ id KLDig(id obj, NSArray<NSString *> *path) {
     return [NSString stringWithFormat:@"%.2f", self.points.doubleValue];
 }
 - (NSString *)baseURL {
+    // 网页登录拿到的会话（klingcn.web.api_st）走新站，接口是 klingai.com/api/*
+    if (self.cookies[@"klingcn.web.api_st"]) return @"https://klingai.com/";
     return [self.region isEqualToString:@"intl"] ? @"https://klingai.com/" : @"https://klingai.kuaishou.com/";
 }
 - (NSString *)cookieHeader {
