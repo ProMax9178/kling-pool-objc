@@ -47,8 +47,16 @@ static NSString *const kLoginURL =
     [req setValue:kUserAgent forHTTPHeaderField:@"User-Agent"];
     [req setValue:@"application/json, text/plain, */*" forHTTPHeaderField:@"Accept"];
     [req setValue:@"zh-CN,zh;q=0.9" forHTTPHeaderField:@"Accept-Language"];
-    [req setValue:@"https://klingai.kuaishou.com/" forHTTPHeaderField:@"Origin"];
-    [req setValue:@"https://klingai.kuaishou.com/" forHTTPHeaderField:@"Referer"];
+
+    // 绝对不要带 Origin：klingai.com 的网关会校验它，和 host 不一致时
+    // 直接返回纯文本 "Invalid CORS request"（403），连 JSON 都没有。
+    // Referer 用请求自身的源站即可。
+    NSString *host = u.host;
+    if (host.length > 0) {
+        NSString *scheme = u.scheme.length ? u.scheme : @"https";
+        [req setValue:[NSString stringWithFormat:@"%@://%@/", scheme, host]
+   forHTTPHeaderField:@"Referer"];
+    }
 
     if (cookieHeader.length > 0) {
         [req setValue:cookieHeader forHTTPHeaderField:@"Cookie"];
@@ -166,6 +174,27 @@ static NSString *const kLoginURL =
     return @"未知错误";
 }
 
+/// 兜底错误：宁可把服务端原文吐出来，也不要只显示「未知错误」
+- (NSString *)errorFromEnv:(NSDictionary *)env body:(NSData *)body {
+    if (env) {
+        NSString *msg = [self readableError:env];
+        if (msg.length > 0 && ![msg isEqualToString:@"未知错误"]) return msg;
+        NSString *raw = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
+        if (raw.length > 0) return [self clip:raw];
+        return msg;
+    }
+    NSString *txt = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
+    txt = [txt stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (txt.length > 0) return [self clip:txt];
+    return @"接口无响应";
+}
+
+- (NSString *)clip:(NSString *)s {
+    s = [s stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+    if (s.length > 90) return [[s substringToIndex:90] stringByAppendingString:@"…"];
+    return s;
+}
+
 - (BOOL)isOK:(NSDictionary *)env {
     id st = env[@"status"];
     return st && [st integerValue] == 200;
@@ -226,26 +255,62 @@ static NSString *const kLoginURL =
         NSDictionary *env = [self jsonOf:body];
         id pr = KLDig(env, @[@"data", @"userProfile"]);
         if ([pr isKindOfClass:[NSDictionary class]]) { done(pr, nil); return; }
-        done(nil, [self readableError:env ?: @{}]);
+        done(nil, [self errorFromEnv:env body:body]);
     }];
 }
 
 #pragma mark - 额度
 
+/// 新站额度字段不固定，按常见路径依次找
+- (BOOL)pointsFromEnv:(NSDictionary *)env into:(double *)out {
+    NSArray<NSArray *> *paths = @[
+        @[@"data", @"total"],
+        @[@"data", @"point"],
+        @[@"data", @"points"],
+        @[@"data", @"remainPoint"],
+        @[@"data", @"pointInfo", @"total"],
+        @[@"data", @"pointInfo", @"point"],
+        @[@"data", @"pointAccount", @"total"],
+        @[@"data", @"pointAccount", @"point"]
+    ];
+    for (NSArray *p in paths) {
+        id v = KLDig(env, p);
+        if ([v isKindOfClass:[NSNumber class]]) { *out = [(NSNumber *)v doubleValue]; return YES; }
+        if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+            *out = [(NSString *)v doubleValue];
+            return YES;
+        }
+    }
+    return NO;
+}
+
 - (void)fetchPoints:(KLAccount *)a completion:(void (^)(double, NSString * _Nullable))done {
-    NSString *url = [a.baseURL stringByAppendingString:@"api/account/point"];
+    BOOL isWebSession = a.cookies[@"klingcn.web.api_st"] != nil;
+    NSArray<NSString *> *cands = isWebSession
+        ? @[@"api/account/pointAndTicket", @"api/account/point"]
+        : @[@"api/account/point", @"api/account/pointAndTicket"];
+    [self fetchPointsAt:cands index:0 account:a last:nil completion:done];
+}
+
+- (void)fetchPointsAt:(NSArray<NSString *> *)cands
+                index:(NSUInteger)i
+              account:(KLAccount *)a
+                 last:(NSString *)lastErr
+           completion:(void (^)(double, NSString * _Nullable))done {
+    if (i >= cands.count) { done(-1, lastErr ?: @"额度接口不可用"); return; }
+    NSString *url = [a.baseURL stringByAppendingString:cands[i]];
     NSMutableURLRequest *req = [self requestFor:url method:@"GET" form:nil json:nil cookieHeader:a.cookieHeader];
+    __weak typeof(self) weakSelf = self;
     [self execute:req completion:^(NSData *body, NSDictionary *cookies, NSString *err) {
         if (err) { done(-1, err); return; }
-        NSDictionary *env = [self jsonOf:body];
-        if (!env) { done(-1, @"额度接口返回无法解析"); return; }
-        id total = KLDig(env, @[@"data", @"total"]);
-        if ([total isKindOfClass:[NSNumber class]]) {
-            done([(NSNumber *)total doubleValue] / 100.0, nil);
+        NSDictionary *env = [weakSelf jsonOf:body];
+        double v = 0;
+        if (env && [weakSelf pointsFromEnv:env into:&v]) {
+            done(v > 100000 ? v / 100.0 : v, nil);
             return;
         }
-        if (![self isOK:env] || env[@"error"]) { done(-1, @"登录态失效"); return; }
-        done(-1, [self readableError:env]);
+        NSString *msg = [weakSelf errorFromEnv:env body:body];
+        [weakSelf fetchPointsAt:cands index:i + 1 account:a last:msg completion:done];
     }];
 }
 
@@ -270,11 +335,11 @@ static NSString *const kLoginURL =
     [self execute:req completion:^(NSData *body, NSDictionary *cookies, NSString *err) {
         if (err) { done(nil, err); return; }
         NSDictionary *env = [self jsonOf:body];
-        if (!env) { done(nil, @"提交接口返回无法解析"); return; }
+        if (!env) { done(nil, [self errorFromEnv:nil body:body]); return; }
         id tid = KLDig(env, @[@"data", @"task", @"id"]);
         if ([tid isKindOfClass:[NSString class]] && [(NSString *)tid length] > 0) { done(tid, nil); return; }
         if ([tid isKindOfClass:[NSNumber class]]) { done([(NSNumber *)tid stringValue], nil); return; }
-        done(nil, [self readableError:env]);
+        done(nil, [self errorFromEnv:env body:body]);
     }];
 }
 
