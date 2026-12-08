@@ -11,6 +11,9 @@ UIColor *KLCardBG(void);
 /// 悬浮提示
 void KLShowToast(NSString *msg);
 
+/// 给页面铺一层柔和渐变底，玻璃才有东西可以折射
+void KLInstallBackdrop(UIView *host);
+
 /// 圆角卡片容器（垂直排列内容）
 @interface KLCard : UIView
 @property (nonatomic, strong, readonly) UIStackView *stack;
