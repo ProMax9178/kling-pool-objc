@@ -13,7 +13,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"任务";
-    KLInstallBackdrop(self.view);
+    self.view.backgroundColor = KLGroupedBG();
 
     self.scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
     self.scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -58,7 +58,7 @@
     }
     NSArray<KLTask *> *tasks = [KLStore shared].tasks;
     if (tasks.count == 0) {
-        [self.rows addArrangedSubview:[[KLEmptyState alloc] initWithIcon:@"🗂" text:@"还没有生成记录"]];
+        [self.rows addArrangedSubview:[[KLEmptyState alloc] initWithIcon:@"" text:@"还没有生成记录"]];
         return;
     }
     for (KLTask *t in tasks) [self.rows addArrangedSubview:[self cardFor:t]];
@@ -108,7 +108,7 @@
     [card.stack addArrangedSubview:prompt];
 
     UILabel *account = [[UILabel alloc] init];
-    account.text = [NSString stringWithFormat:@"👤 %@", t.accountEmail];
+    account.text = t.accountEmail;
     account.font = [UIFont systemFontOfSize:11];
     account.textColor = [UIColor secondaryLabelColor];
     account.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -124,7 +124,7 @@
 
     if (t.resultURLs.count > 0) {
         UIButton *save = [UIButton buttonWithType:UIButtonTypeSystem];
-        [save setTitle:@"⤓ 存到相册" forState:UIControlStateNormal];
+        [save setTitle:@"存到相册" forState:UIControlStateNormal];
         save.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium];
         save.tag = (NSInteger)[[KLStore shared].tasks indexOfObject:t];
         [save addTarget:self action:@selector(saveTapped:) forControlEvents:UIControlEventTouchUpInside];
