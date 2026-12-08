@@ -13,7 +13,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"任务";
-    self.view.backgroundColor = KLGroupedBG();
+    KLInstallBackdrop(self.view);
 
     self.scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
     self.scroll.translatesAutoresizingMaskIntoConstraints = NO;
