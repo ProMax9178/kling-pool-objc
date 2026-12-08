@@ -128,7 +128,7 @@ static NSData *KLLoadKeychain(NSString *key) {
                     if ([name isKindOfClass:[NSString class]] && name.length > 0) acc.email = name;
                     else if (uid.length) acc.email = [@"用户" stringByAppendingString:uid];
                 }
-                [KLAPI shared] fetchPoints:acc completion:^(double p, NSString *pe) {
+                [[KLAPI shared] fetchPoints:acc completion:^(double p, NSString *pe) {
                     if (p >= 0) acc.points = @(p);
                     done(acc, YES);
                 }];
