@@ -42,7 +42,7 @@ echo "== 链接 =="
 "$CC" "${FLAGS[@]}" "${OBJS[@]}" -o "build/$NAME" \
   -fuse-ld=lld \
   -framework UIKit -framework Foundation -framework Security \
-  -framework CoreGraphics -framework QuartzCore
+  -framework CoreGraphics -framework QuartzCore -framework WebKit
 file "build/$NAME"
 llvm-objdump --macho --dylibs-used "build/$NAME" || true
 
