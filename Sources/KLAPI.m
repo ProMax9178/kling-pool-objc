@@ -272,9 +272,10 @@ static NSString *const kLoginURL =
     [self pollRec:a taskId:taskId start:[NSDate date] lastStatus:-1 onTick:tick completion:done];
 }
 
-- (void)pollRec:(KLAccount *)a taskId:(NSString *)tid start:(NSDate *)start lastStatus:(NSInteger)last
+- (void)pollRec:(KLAccount *)a taskId:(NSString *)tid start:(NSDate *)start lastStatus:(NSInteger)lastInitial
          onTick:(void (^)(NSInteger))tick
      completion:(void (^)(NSDictionary * _Nullable, NSString * _Nullable))done {
+    __block NSInteger last = lastInitial;
     if ([[NSDate date] timeIntervalSinceDate:start] > 900) { done(nil, @"超时未完成"); return; }
 
     NSString *url = [a.baseURL stringByAppendingFormat:@"api/task/status?taskId=%@", tid];
@@ -284,7 +285,7 @@ static NSString *const kLoginURL =
         NSDictionary *env = [self jsonOf:body];
         NSDictionary *data = KLDig(env, @[@"data"]);
         if ([data isKindOfClass:[NSDictionary class]]) {
-            NSInteger st = [(NSDictionary *)data[@"status"] integerValue];
+            NSInteger st = [data[@"status"] integerValue];
             if (st != last && tick) tick(st);
             if (st >= 90) { done(data, nil); return; }
             if (st == 9 || st == 50) {
