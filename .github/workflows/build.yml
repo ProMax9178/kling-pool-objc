@@ -47,19 +47,12 @@ jobs:
           set -e
           IPA=build/KlingPool-unsigned.ipa
           if [ -f "$IPA" ]; then
-            echo "== 首路径检查 =="
+            echo "== 首路径 =="
             unzip -l "$IPA" | head -5
-            echo "== Info.plist =="
-            mkdir -p /tmp/chk && unzip -q -o "$IPA" -d /tmp/chk
-            python3 - <<'PY'
-import plistlib
-d = plistlib.load(open('/tmp/chk/Payload/KlingPool.app/Info.plist','rb'))
-print('bundle id :', d.get('CFBundleIdentifier'))
-print('name      :', d.get('CFBundleDisplayName'))
-print('min ios   :', d.get('MinimumOSVersion'))
-print('family    :', d.get('UIDeviceFamily'))
-print('exe       :', d.get('CFBundleExecutable'))
-PY
+            rm -rf /tmp/chk
+            mkdir -p /tmp/chk
+            unzip -q -o "$IPA" -d /tmp/chk
+            python3 -c "import plistlib; d=plistlib.load(open('/tmp/chk/Payload/KlingPool.app/Info.plist','rb')); print('bundle id :', d.get('CFBundleIdentifier')); print('name      :', d.get('CFBundleDisplayName')); print('min ios   :', d.get('MinimumOSVersion')); print('family    :', d.get('UIDeviceFamily')); print('exe       :', d.get('CFBundleExecutable'))"
             file /tmp/chk/Payload/KlingPool.app/KlingPool
             ls -lh /tmp/chk/Payload/KlingPool.app
           else
