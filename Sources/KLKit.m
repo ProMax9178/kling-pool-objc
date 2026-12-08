@@ -12,6 +12,74 @@ UIColor *KLCardBG(void) {
     return [UIColor whiteColor];
 }
 
+#pragma mark - 背景
+
+@interface KLBackdropView : UIView @end
+
+@implementation KLBackdropView
++ (Class)layerClass { return [CAGradientLayer class]; }
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        CAGradientLayer *g = (CAGradientLayer *)self.layer;
+        g.colors = @[
+            (__bridge id)[UIColor colorWithRed:0.93 green:0.94 blue:1.00 alpha:1.0].CGColor,
+            (__bridge id)[UIColor colorWithRed:0.98 green:0.93 blue:0.97 alpha:1.0].CGColor,
+            (__bridge id)[UIColor colorWithRed:0.92 green:0.97 blue:0.99 alpha:1.0].CGColor
+        ];
+        g.locations = @[@0.0, @0.55, @1.0];
+        g.startPoint = CGPointMake(0.0, 0.0);
+        g.endPoint = CGPointMake(1.0, 1.0);
+        self.userInteractionEnabled = NO;
+    }
+    return self;
+}
+@end
+
+void KLInstallBackdrop(UIView *host) {
+    if (!host) return;
+    host.backgroundColor = [UIColor clearColor];
+    KLBackdropView *bg = [[KLBackdropView alloc] initWithFrame:CGRectZero];
+    bg.translatesAutoresizingMaskIntoConstraints = NO;
+    [host insertSubview:bg atIndex:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [bg.topAnchor constraintEqualToAnchor:host.topAnchor],
+        [bg.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
+        [bg.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+        [bg.trailingAnchor constraintEqualToAnchor:host.trailingAnchor]
+    ]];
+}
+
+/// 玻璃材质（iOS 26 起）；老系统回落到不透明卡片底色
+static UIView *KLMaterialView(void) {
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        effect.interactive = NO;
+        UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:effect];
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        return v;
+    }
+    UIView *v = [[UIView alloc] initWithFrame:CGRectZero];
+    v.backgroundColor = KLCardBG();
+    v.translatesAutoresizingMaskIntoConstraints = NO;
+    return v;
+}
+
+static void KLInstallMaterial(UIView *host, CGFloat radius) {
+    UIView *bg = KLMaterialView();
+    bg.layer.cornerRadius = radius;
+    bg.layer.cornerCurve = kCACornerCurveContinuous;
+    bg.clipsToBounds = YES;
+    bg.userInteractionEnabled = NO;
+    [host insertSubview:bg atIndex:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [bg.topAnchor constraintEqualToAnchor:host.topAnchor],
+        [bg.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
+        [bg.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+        [bg.trailingAnchor constraintEqualToAnchor:host.trailingAnchor]
+    ]];
+}
+
 #pragma mark - Toast
 
 void KLShowToast(NSString *msg) {
@@ -64,10 +132,8 @@ void KLShowToast(NSString *msg) {
 @implementation KLCard
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        self.backgroundColor = KLCardBG();
-        self.layer.cornerRadius = 16;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
         self.translatesAutoresizingMaskIntoConstraints = NO;
+        KLInstallMaterial(self, 20);
 
         _stack = [[UIStackView alloc] init];
         _stack.axis = UILayoutConstraintAxisVertical;
@@ -95,10 +161,8 @@ void KLShowToast(NSString *msg) {
 @implementation KLStatChip
 - (instancetype)initWithIcon:(NSString *)icon label:(NSString *)label value:(NSString *)value tint:(UIColor *)tint {
     if ((self = [super init])) {
-        self.backgroundColor = KLCardBG();
-        self.layer.cornerRadius = 14;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
         self.translatesAutoresizingMaskIntoConstraints = NO;
+        KLInstallMaterial(self, 16);
 
         UIView *circle = [[UIView alloc] init];
         circle.backgroundColor = [tint colorWithAlphaComponent:0.14];
