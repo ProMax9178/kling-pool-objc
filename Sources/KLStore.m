@@ -117,6 +117,29 @@ static NSData *KLLoadKeychain(NSString *key) {
 - (void)ensureLogin:(KLAccount *)input completion:(void (^)(KLAccount *acc, BOOL ok))done {
     KLAccount *acc = [KLAccount fromDict:[input toDict]];
 
+    // 网页登录的会话：用 profile 接口验活，别拿积分接口判死刑
+    if (acc.cookies[@"klingcn.web.api_st"]) {
+        [[KLAPI shared] fetchProfile:acc completion:^(NSDictionary *profile, NSString *err) {
+            if (profile) {
+                acc.lastError = @"";
+                if (!acc.email.length || [acc.email hasPrefix:@"用户"]) {
+                    NSString *name = profile[@"userName"];
+                    NSString *uid = [profile[@"userId"] description];
+                    if ([name isKindOfClass:[NSString class]] && name.length > 0) acc.email = name;
+                    else if (uid.length) acc.email = [@"用户" stringByAppendingString:uid];
+                }
+                [KLAPI shared] fetchPoints:acc completion:^(double p, NSString *pe) {
+                    if (p >= 0) acc.points = @(p);
+                    done(acc, YES);
+                }];
+            } else {
+                acc.lastError = err ?: @"登录态失效";
+                done(acc, NO);
+            }
+        }];
+        return;
+    }
+
     if (acc.cookies.count > 0) {
         [[KLAPI shared] fetchPoints:acc completion:^(double p, NSString *err) {
             if (p >= 0) {
